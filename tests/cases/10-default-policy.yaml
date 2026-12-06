@@ -1,0 +1,39 @@
+name: Default zone policy - lan to wan allowed, wan to lan rejected
+description: Verifies forwarding and the default fw4 zone policy without changes.
+
+checks:
+  - name: LAN client reaches WAN host on :80 through the router
+    type: http
+    from: lan-client
+    url: http://${wan_host}/
+    expect:
+      status: 200
+      body_contains: wan-host
+
+  - name: LAN client reaches WAN host on :8080
+    type: tcp
+    from: lan-client
+    host: ${wan_host}
+    port: 8080
+    expect: open
+
+  - name: LAN client can ping WAN host
+    type: ping
+    from: lan-client
+    host: ${wan_host}
+    expect: reachable
+
+  - name: router masquerades traffic leaving wan
+    type: command
+    cmd: nft list chain inet fw4 srcnat_wan
+    expect:
+      stdout_contains: masquerade
+
+  # 'closed' instead of 'refused': on Docker >= 28 the host itself may drop
+  # direct traffic to another network's container before OpenWrt sees it.
+  - name: WAN client cannot reach LAN host directly
+    type: tcp
+    from: wan-client
+    host: ${lan_host}
+    port: 80
+    expect: closed

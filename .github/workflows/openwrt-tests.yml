@@ -1,0 +1,34 @@
+name: OpenWrt functional tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  functional:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runner dependencies
+        run: pip install -r requirements.txt
+
+      # fw4 runs inside the container but needs these modules in the host kernel.
+      - name: Load nftables kernel modules
+        run: sudo modprobe -a nf_tables nft_ct nft_nat nft_chain_nat nft_reject_inet nft_fib_inet nft_masq || true
+
+      - name: Run tests
+        run: ENGINE=docker ./run-tests.sh
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-test-reports
+          path: reports/

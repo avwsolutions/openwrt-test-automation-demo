@@ -1,0 +1,14 @@
+# OpenWrt router image for local use and CI tests.
+# LuCI and ip-full are baked in, so containers start fast and need no internet.
+FROM docker.io/openwrt/rootfs:x86-64-openwrt-24.10
+
+RUN mkdir -p /var/lock \
+ && opkg update \
+ && opkg install luci ip-full \
+ && /etc/init.d/uhttpd enable \
+ && rm -rf /var/opkg-lists /tmp/opkg-lists
+
+COPY entrypoint.sh /sbin/container-entrypoint
+RUN chmod 0755 /sbin/container-entrypoint
+
+ENTRYPOINT ["/sbin/container-entrypoint"]

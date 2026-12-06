@@ -1,0 +1,43 @@
+name: Firewall rule blocks LAN to WAN tcp/8080
+description: Adds a REJECT traffic rule and verifies only port 8080 is affected.
+
+precheck:
+  - name: port 8080 is reachable before the rule
+    type: tcp
+    from: lan-client
+    host: ${wan_host}
+    port: 8080
+    expect: open
+
+setup:
+  uci:
+    - add firewall rule
+    - set firewall.@rule[-1].name='Test-Block-8080'
+    - set firewall.@rule[-1].src='lan'
+    - set firewall.@rule[-1].dest='wan'
+    - set firewall.@rule[-1].proto='tcp'
+    - set firewall.@rule[-1].dest_port='8080'
+    - set firewall.@rule[-1].target='REJECT'
+  apply:
+    - firewall reload
+
+checks:
+  - name: rule is present in the fw4 ruleset
+    type: command
+    cmd: nft list chain inet fw4 forward_lan
+    expect:
+      stdout_contains: Test-Block-8080
+
+  - name: tcp/8080 to WAN host is rejected
+    type: tcp
+    from: lan-client
+    host: ${wan_host}
+    port: 8080
+    expect: refused
+
+  - name: tcp/80 to WAN host still works
+    type: http
+    from: lan-client
+    url: http://${wan_host}/
+    expect:
+      status: 200

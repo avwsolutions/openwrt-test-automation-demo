@@ -1,0 +1,31 @@
+name: Config change - move LuCI to port 8000
+description: Changes uhttpd's listen port and verifies old and new ports.
+
+setup:
+  uci:
+    - delete uhttpd.main.listen_http
+    - add_list uhttpd.main.listen_http='0.0.0.0:8000'
+  apply:
+    - uhttpd restart
+  settle: 2
+
+checks:
+  - name: config holds the new port
+    type: uci
+    key: uhttpd.main.listen_http
+    expect: 0.0.0.0:8000
+
+  - name: LuCI answers on :8000
+    type: http
+    from: lan-client
+    url: http://${router_lan}:8000/
+    expect:
+      status: 200
+      body_contains: cgi-bin/luci
+
+  - name: nothing listens on :80 anymore
+    type: tcp
+    from: lan-client
+    host: ${router_lan}
+    port: 80
+    expect: refused

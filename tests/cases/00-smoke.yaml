@@ -1,0 +1,32 @@
+name: Router boots with LuCI, fw4 and the expected addresses
+description: Sanity checks on the default configuration. Makes no changes.
+
+checks:
+  - name: lan uses the address the container engine assigned
+    type: uci
+    key: network.lan.ipaddr
+    expect: ${router_lan}/24
+
+  - name: wan uses the address the container engine assigned
+    type: uci
+    key: network.wan.ipaddr
+    expect: ${router_wan}/24
+
+  - name: fw4 nftables table is loaded
+    type: command
+    cmd: nft list table inet fw4 >/dev/null
+
+  - name: LuCI answers on the LAN address
+    type: http
+    from: lan-client
+    url: http://${router_lan}/
+    expect:
+      status: 200
+      body_contains: cgi-bin/luci
+
+  - name: LuCI is not reachable from WAN (wan input REJECT)
+    type: tcp
+    from: wan-client
+    host: ${router_wan}
+    port: 80
+    expect: refused

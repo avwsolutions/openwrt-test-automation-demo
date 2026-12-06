@@ -1,0 +1,41 @@
+name: Port forward WAN :8888 to LAN host :80
+description: Adds a DNAT redirect and verifies it from the WAN side.
+
+precheck:
+  - name: WAN port 8888 is closed before the redirect
+    type: tcp
+    from: wan-client
+    host: ${router_wan}
+    port: 8888
+    expect: closed
+    retries: 1
+
+setup:
+  uci:
+    - add firewall redirect
+    - set firewall.@redirect[-1].name='Test-Fwd-8888'
+    - set firewall.@redirect[-1].src='wan'
+    - set firewall.@redirect[-1].src_dport='8888'
+    - set firewall.@redirect[-1].dest='lan'
+    - set firewall.@redirect[-1].dest_ip='${lan_host}'
+    - set firewall.@redirect[-1].dest_port='80'
+    - set firewall.@redirect[-1].proto='tcp'
+    - set firewall.@redirect[-1].target='DNAT'
+  apply:
+    - firewall reload
+
+checks:
+  - name: WAN client reaches LAN host via router:8888
+    type: http
+    from: wan-client
+    url: http://${router_wan}:8888/
+    expect:
+      status: 200
+      body_contains: lan-host
+
+  - name: other WAN ports stay closed
+    type: tcp
+    from: wan-client
+    host: ${router_wan}
+    port: 8889
+    expect: closed

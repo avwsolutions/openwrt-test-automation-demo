@@ -1,0 +1,49 @@
+# Maps logical names used in test cases to container names and addresses.
+# Every string in a test case may use ${var} placeholders from `vars`.
+
+containers:
+  router: owrt-test-router
+  lan-client: owrt-test-lan-client
+  lan-host: owrt-test-lan-host
+  wan-client: owrt-test-wan-client
+  wan-host: owrt-test-wan-host
+
+vars:
+  router_lan: 172.29.10.2
+  router_wan: 172.29.20.2
+  lan_client: 172.29.10.10
+  lan_host: 172.29.10.20
+  wan_host: 172.29.20.10
+  wan_client: 172.29.20.20
+
+# Polled in order until each succeeds (or --ready-timeout expires).
+ready:
+  - on: router
+    cmd: >-
+      ubus call network.interface.lan status | grep -q '"up": true'
+  - on: router
+    cmd: >-
+      ubus call network.interface.wan status | grep -q '"up": true'
+  - on: router
+    cmd: nft list table inet fw4 >/dev/null
+  - on: router
+    cmd: wget -q -O /dev/null http://127.0.0.1/
+  - on: lan-client
+    cmd: ip route | grep -q 'default via ${router_lan}'
+  - on: wan-client
+    cmd: ip route | grep -q '172.29.10.0/24 via ${router_wan}'
+
+# Collected into reports/diag/<test>.txt when a test fails.
+diagnostics:
+  - on: router
+    cmd: uci show network; uci show firewall
+  - on: router
+    cmd: ip -4 addr; ip -4 route show table all
+  - on: router
+    cmd: nft list ruleset
+  - on: router
+    cmd: logread | tail -n 60
+  - on: lan-client
+    cmd: ip -4 addr; ip -4 route
+  - on: wan-client
+    cmd: ip -4 addr; ip -4 route

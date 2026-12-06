@@ -1,0 +1,40 @@
+name: Static route to 10.99.0.0/24 via WAN host
+description: >
+  wan-host has 10.99.0.1 on its loopback. Without a route the router sends that
+  traffic to its default gateway, where it gets lost; with the static route the
+  LAN client reaches it.
+
+precheck:
+  - name: 10.99.0.1 is not reachable without the route
+    type: tcp
+    from: lan-client
+    host: 10.99.0.1
+    port: 80
+    expect: closed
+    timeout: 2
+    retries: 1
+
+setup:
+  uci:
+    - set network.test_route=route
+    - set network.test_route.interface='wan'
+    - set network.test_route.target='10.99.0.0/24'
+    - set network.test_route.gateway='${wan_host}'
+  apply:
+    - network reload
+  settle: 3
+
+checks:
+  - name: route is in the kernel routing table
+    type: command
+    cmd: ip -4 route show 10.99.0.0/24
+    expect:
+      stdout_contains: via ${wan_host}
+
+  - name: LAN client reaches 10.99.0.1 through the router
+    type: http
+    from: lan-client
+    url: http://10.99.0.1/
+    expect:
+      status: 200
+      body_contains: wan-host
